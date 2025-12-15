@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>pending domains</title>
+    <link rel="icon" type="image/x-icon" href="favicon.png">
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th,
+        td {
+            border: 1px solid #ccc;
+            border-left: 0;
+            border-right: 0;
+            padding: 8px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+
+
+        input.comment-input {
+            width: 90%;
+        }
+
+        .sortable {
+            cursor: pointer;
+        }
+
+        .numberwidth {
+            width: 0.1%;
+            text-align: center;
+            color: gray;
+        }
+
+        .fav {
+            width: 0.1%;
+            text-align: center;
+        }
+
+        .domains {
+            text-align: left;
+            width: 8%;
+        }
+
+        .red-time {
+            color: red;
+        }
+
+        .orange-time {
+            color: orange;
+        }
+
+        .archived-time {
+            color: #888;
+            font-style: italic;
+        }
+
+        form {
+            float: right;
+            margin: 15px 0;
+        }
+
+        .file-label {
+            display: inline-block;
+            padding: 5px 7px;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #eee;
+            margin-right: 10px;
+        }
+
+        .favorite-row {
+            background-color: #e2edf3 !important;
+        }
+
+        .delete-btn {
+            background-color: transparent;
+            border: none;
+            cursor: pointer;
+        }
+
+        .domain_auth {
+            color: darkorange;
+            font-weight: 600;
+            font-size: 17px;
+        }
+
+        .semrush_visits {
+            color: #4285F4;
+            font-weight: 600;
+        }
+
+        .bestoffer {
+            margin-left: 10px;
+            padding: 5px 7px;
+            cursor: pointer;
+            background: white;
+            border-radius: 5px;
+        }
+
+        thead th {
+            position: sticky;
+            top: 0;
+            background-color: #eee;
+            z-index: 1;
+        }
+
+        .whois-status {
+            width: 20%;
+        }
+    </style>
+</head>
+
+<body>
+
+    <form action="/upload" method="POST" enctype="multipart/form-data">
+        <label class="file-label">
+            📥 semrush
+            <input type="file" name="csv1" required hidden>
+        </label>
+        <label class="file-label">
+            📥 expireddomains
+            <input type="file" name="csv2" required hidden>
+        </label>
+        <button type="submit" style="    background: #0097A7;
+    color: white;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    border: solid 1px #0097A7;">upload & merge</button>
+    </form>
+
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin: 3% 0; width: 100%;">
+        <div style="width: 35%;">
+            <button class="tab" onclick="load('all')">all</button>
+            <button class="tab" style="margin-left: 10px; padding: 5px 15px; cursor: pointer; border-radius: 5px;"
+                onclick="load('filtered')">DA 10+</button>
+        </div>
+        <!-- <div style="width: 30%; text-align: right;">
+            <button class="tab" onclick="load('archived')">archived</button>
+        </div> -->
+    </div>
+    <div class="table-wrapper">
+        <table id="results">
+            <thead>
+                <tr>
+                    <th class="numberwidth">Nº</th>
+                    <th class="sortable fav" data-field="favorite">favo</th>
+                    <th>copy</th>
+                    <th class="domains">domain
+                        <button class="bestoffer" onclick="applyBestOfferSort()">best offer</button>
+
+                    </th>
+                    <th>delete</th>
+                    <th class="sortable" data-field="authority_score">DA</th>
+                    <th class="sortable" data-field="visits">Semrush visit</th>
+                    <th class="sortable" data-field="traffic">Wiki links</th>
+                    <th class="sortable" data-field="whois_status">Whois</th>
+                    <th class="sortable" data-field="web_archive">Web archive</th>
+                    <th class="sortable" data-field="google_index">Google index</th>
+                    <th class="sortable" data-field="dynadot">Dynadot</th>
+                    <th class="sortable" data-field="end_time">ends in</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script>
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            let domainData = [];
+            let currentFilterType = 'all';
+            let currentSortField = null;
+            let currentSortDirection = 'asc';
+
+            function renderTable(data, type = 'all') {
+                currentFilterType = type;
+
+                const tbody = document.querySelector('#results tbody');
+                if (!tbody) {
+                    console.error('Table body element #results tbody not found');
+                    return;
+                }
+                tbody.innerHTML = '';
+
+                let rowIndex = 0;
+
+                data.forEach(row => {
+                    const isArchived = Number(row.favorite) === 1;
+                    if ((type === 'da4+' || type === 'filtered') && Number(row.authority_score) < 4) return;
+                    if (type === 'archived' && !isArchived) return;
+
+                    rowIndex++;
+
+
+
+                    const tr = document.createElement('tr');
+                    if (isArchived) tr.classList.add('favorite-row');
+                    tr.innerHTML = `
+                <td class="numberwidth">${rowIndex}</td>
+                <td>
+                    <img 
+                        src="${isArchived ? 'yellow star.PNG' : 'star default.png'}" 
+                        data-id="${row.id}" 
+                        class="fav" 
+                        alt="Favorite" 
+                        style="width: 20px; cursor: pointer;">
+                </td>
+                <td>
+                    <img class="copy-btn" data-domain="${row.domain}" src="copy gray.png" style="cursor:pointer;width:20px;" title="Copy domain" />
+                </td>
+                <td class="domains">${row.domain}</td>
+                <td><button class="delete-btn" data-id="${row.id}"><img src="delete.png" style="width:20px;"></button></td>
+                <td class="domain_auth">${row.authority_score ?? ''}</td>
+                <td class="semrush_visits">${row.visits ?? ''}</td>
+                <td>${row.traffic ?? ''}</td>
+                <td class="whois-status" data-domain="${row.domain}" style="color: #007BFF; cursor: pointer;">
+  whois
+</td>
+  <td class="web_archive" data-domain="${row.domain}">
+  <img style="width:30px" src="web-archive-logo.png">
+</td>
+<td class="google_index" data-domain="${row.domain}">
+  <img style="width:30px" src="google-index.png">
+</td>
+       <td class="dynadot" data-domain="${row.domain}" style="color: #007BFF; cursor: pointer;">
+search
+</td>
+<td>${typeof row.end_time === 'string' ? row.end_time : ('' + row.end_time).slice(0, 10)}</td>
+               
+                
+            `;
+                    tbody.appendChild(tr);
+                });
+
+                attachCopyListeners();
+                attachFavoriteListeners();
+                attachCommentListeners();
+                attachDeleteListeners();
+                attachWhoisListeners();
+                attachWebArchiveListeners();
+                attachGoogleIndexListeners();
+                attachDynadotListeners();
+            }
+
+            function attachCopyListeners() {
+                document.querySelectorAll('.copy-btn').forEach(btn => {
+                    btn.removeEventListener('click', copyClickHandler);
+                    btn.addEventListener('click', copyClickHandler);
+                });
+            }
+
+            function copyClickHandler(event) {
+                const btn = event.currentTarget;
+                const domain = btn.dataset.domain;
+                navigator.clipboard.writeText(domain).then(() => {
+                    document.querySelectorAll('.copy-btn').forEach(el => el.src = 'copy gray.png');
+                    btn.src = 'copy black.ico';
+                });
+            }
+
+            function attachDeleteListeners() {
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.removeEventListener('click', deleteClickHandler);
+                    btn.addEventListener('click', deleteClickHandler);
+                });
+            }
+
+            async function deleteClickHandler(event) {
+                event.preventDefault();
+                const btn = event.currentTarget;
+                const id = btn.dataset.id;
+
+                try {
+                    const res = await fetch('/api/delete', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id })
+                    });
+
+                    if (res.ok) {
+                        btn.closest('tr').remove();
+                    } else {
+                        alert('Failed to delete the entry.');
+                    }
+                } catch (err) {
+                    alert('An error occurred while deleting.');
+                }
+            }
+
+            function attachFavoriteListeners() {
+                document.querySelectorAll('.fav').forEach(star => {
+                    star.removeEventListener('click', favClickHandler);
+                    star.addEventListener('click', favClickHandler);
+                });
+            }
+
+            function favClickHandler(event) {
+                const star = event.currentTarget;
+                const id = star.dataset.id;
+                const isFav = star.src.endsWith('star%20default.png') || star.src.endsWith('star default.png');
+                const newVal = isFav ? 1 : 0;
+
+                star.src = isFav ? 'yellow star.PNG' : 'star default.png';
+
+                const tr = star.closest('tr');
+                if (tr) {
+                    if (newVal === 1) {
+                        tr.classList.add('favorite-row');
+                    } else {
+                        tr.classList.remove('favorite-row');
+                    }
+                }
+
+                fetch('/api/favorite', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, favorite: newVal })
+                });
+            }
+
+            function attachCommentListeners() {
+                document.querySelectorAll('.comment-input').forEach(input => {
+                    input.removeEventListener('change', commentChangeHandler);
+                    input.addEventListener('change', commentChangeHandler);
+                });
+            }
+
+            function commentChangeHandler(event) {
+                const input = event.currentTarget;
+                const id = input.dataset.id;
+                const comment = input.value;
+                fetch('/api/comment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, comment })
+                });
+            }
+
+            function attachWhoisListeners() {
+                document.querySelectorAll('.whois-status').forEach(cell => {
+                    cell.removeEventListener('click', whoisClickHandler);
+                    cell.addEventListener('click', whoisClickHandler);
+                });
+            }
+            function attachWebArchiveListeners() {
+                document.querySelectorAll('.web_archive').forEach(cell => {
+                    cell.removeEventListener('click', webarchiveClickHandler);
+                    cell.addEventListener('click', webarchiveClickHandler);
+                });
+            }
+            function attachGoogleIndexListeners() {
+                document.querySelectorAll('.google_index').forEach(cell => {
+                    cell.removeEventListener('click', googleindexClickHandler);
+                    cell.addEventListener('click', googleindexClickHandler);
+                });
+            }
+            function attachDynadotListeners() {
+                document.querySelectorAll('.dynadot').forEach(cell => {
+                    cell.removeEventListener('click', dynadotClickHandler);
+                    cell.addEventListener('click', dynadotClickHandler);
+                });
+            }
+            function whoisClickHandler(event) {
+                const cell = event.currentTarget;
+                const domain = cell.dataset.domain;
+                if (domain) {
+                    const url = `https://www.whois.com/whois/${encodeURIComponent(domain)}`;
+                    window.open(url, '_blank');
+                } else {
+                    alert('Domain not found');
+                }
+            }
+
+            function webarchiveClickHandler(event) {
+                const cell = event.currentTarget;
+                const domain = cell.dataset.domain;
+                if (domain) {
+                    const url = `https://web.archive.org/web/20250000000000*/${encodeURIComponent(domain)}`;
+                    window.open(url, '_blank');
+                } else {
+                    alert('Domain not found');
+                }
+            }
+            function googleindexClickHandler(event) {
+                const cell = event.currentTarget;
+                const domain = cell.dataset.domain;
+                if (domain) {
+                    const url = `https://www.google.com/search?q=site:${encodeURIComponent(domain)}`;
+                    window.open(url, '_blank');
+                } else {
+                    alert('Domain not found');
+                }
+            }
+            function dynadotClickHandler(event) {
+                const cell = event.currentTarget;
+                const domain = cell.dataset.domain;
+                if (domain) {
+                    const url = `https://www.dynadot.com/?domain=${encodeURIComponent(domain)}`;
+                    window.open(url, '_blank');
+                } else {
+                    alert('Dynadot not found');
+                }
+            }
+            function sortData(field) {
+                if (currentSortField === field) {
+                    currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
+                } else {
+                    currentSortField = field;
+                    currentSortDirection = 'asc';
+                }
+
+                domainData.sort((a, b) => {
+                    const valA = field === 'favorite' ? Number(a[field]) : a[field];
+                    const valB = field === 'favorite' ? Number(b[field]) : b[field];
+
+                    if (valA == null) return 1;
+                    if (valB == null) return -1;
+
+                    if (typeof valA === 'number' && typeof valB === 'number') {
+                        return currentSortDirection === 'asc' ? valA - valB : valB - valA;
+                    }
+
+                    return currentSortDirection === 'asc'
+                        ? String(valA).localeCompare(String(valB))
+                        : String(valB).localeCompare(String(valA));
+                });
+
+                renderTable(domainData, currentFilterType);
+            }
+
+            function applyBestOfferSort() {
+                domainData.sort((a, b) => {
+                    const scoreA = (Number(a.authority_score) || 0) * 1000000 +
+                        (Number(a.visits) || 0) * 1000 +
+                        (Number(a.traffic) || 0);
+
+                    const scoreB = (Number(b.authority_score) || 0) * 1000000 +
+                        (Number(b.visits) || 0) * 1000 +
+                        (Number(b.traffic) || 0);
+
+                    return scoreB - scoreA;
+                });
+
+                renderTable(domainData, currentFilterType);
+            }
+
+            // Make it globally available
+            window.applyBestOfferSort = applyBestOfferSort;
+
+            window.load = function (type) {
+                currentFilterType = type;
+                let filtered = [];
+
+                if (type === 'all') {
+                    filtered = domainData;
+                } else if (type === 'filtered' || type === 'da10+') {
+                    filtered = domainData.filter(row => Number(row.authority_score) >= 10);
+                }
+
+                renderTable(filtered, type);
+            };
+
+            fetch('/api/domains')
+                .then(res => res.json())
+                .then(data => {
+                    domainData = data;
+                    renderTable(domainData, 'all');
+                })
+                .catch(err => {
+                    console.error('Failed to fetch domains:', err);
+                });
+
+            document.querySelectorAll('th.sortable').forEach(th => {
+                th.style.cursor = 'pointer';
+                th.onclick = () => {
+                    const field = th.dataset.field;
+                    if (field) sortData(field);
+                };
+            });
+        });
+    </script>
+
+
+
+
+
+
+
+</body>
+
+</html>
